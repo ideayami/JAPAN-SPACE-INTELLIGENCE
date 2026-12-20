@@ -22,7 +22,7 @@ test('カテゴリ137件と地域47件がある', () => {
 });
 test('実データJSONが収録され件数が一致する', () => {
   const manifest = JSON.parse(readFileSync(new URL('../public/data/data-manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.totalCount, 4062);
+  assert.equal(manifest.totalCount, 4656);
   let sum = 0;
   for (const ds of manifest.datasets) {
     let count = 0;
