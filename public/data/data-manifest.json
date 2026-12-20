@@ -1,0 +1,99 @@
+{
+  "totalCount": 4062,
+  "datasets": [
+    {
+      "id": "celestrak-japan-objects",
+      "name": "CelesTrak SATCAT 日本（OWNER=JPN）登録物体",
+      "count": 939,
+      "source": "CelesTrak Satellite Catalog (SATCAT) https://celestrak.org/pub/satcat.csv",
+      "license": "CelesTrak Usage Policy（https://celestrak.org/usage-policy.php）に基づき取得。出典表示: Satellite catalog data courtesy of CelesTrak (celestrak.org)。再配布ライセンスの明示はないため出典・取得日を明記し、更新頻度（SATCATは1日1〜2回更新）を守ること",
+      "files": [
+        "celestrak-japan-objects-01.json",
+        "celestrak-japan-objects-02.json",
+        "celestrak-japan-objects-03.json"
+      ]
+    },
+    {
+      "id": "celestrak-owner-summary",
+      "name": "CelesTrak SATCAT 国・機関別（OWNER）集計",
+      "count": 130,
+      "source": "CelesTrak Satellite Catalog (SATCAT) https://celestrak.org/pub/satcat.csv",
+      "license": "CelesTrak Usage Policy（https://celestrak.org/usage-policy.php）に基づき取得。出典表示: Satellite catalog data courtesy of CelesTrak (celestrak.org)。再配布ライセンスの明示はないため出典・取得日を明記し、更新頻度（SATCATは1日1〜2回更新）を守ること",
+      "files": [
+        "celestrak-owner-summary.json"
+      ]
+    },
+    {
+      "id": "datagojp-space-datasets",
+      "name": "宇宙関連データセット・メタデータ（e-Govデータポータル）",
+      "count": 16,
+      "source": "e-Govデータポータル（data.go.jp）カタログAPI CKAN package_search (https://data.e-gov.go.jp/)",
+      "license": "ポータルのメタデータは公共データ利用規約（第1.0版）（PDL1.0）。各データセット・リソース本体の利用条件は提供機関ごとに異なるため、利用前にリンク先で個別確認が必要（licenseIdが空欄のものが多い）。",
+      "files": [
+        "datagojp-space-datasets.json"
+      ]
+    },
+    {
+      "id": "estat-manufacturing-indicators",
+      "name": "製造業関連指標（e-Stat統計ダッシュボード、全国・都道府県）",
+      "count": 2880,
+      "source": "e-Stat 統計ダッシュボード API (https://dashboard.e-stat.go.jp/)",
+      "license": "公共データ利用規約（第1.0版）（PDL1.0）。クレジット: このサービスは、統計ダッシュボードのAPI機能を使用していますが、サービスの内容は国によって保証されたものではありません。",
+      "files": [
+        "estat-manufacturing-indicators-01.json",
+        "estat-manufacturing-indicators-02.json",
+        "estat-manufacturing-indicators-03.json",
+        "estat-manufacturing-indicators-04.json",
+        "estat-manufacturing-indicators-05.json",
+        "estat-manufacturing-indicators-06.json"
+      ]
+    },
+    {
+      "id": "wikidata-japan-space-companies",
+      "name": "日本の宇宙・航空宇宙関連企業（Wikidata）",
+      "count": 24,
+      "source": "Wikidata SPARQL Query Service (https://query.wikidata.org/)",
+      "license": "CC0 1.0（Wikidataの構造化データ）。出典: Wikidata (https://www.wikidata.org/)",
+      "files": [
+        "wikidata-japan-space-companies.json"
+      ]
+    },
+    {
+      "id": "wikidata-japan-space-facilities",
+      "name": "日本の宇宙関連施設（射場・JAXA運用施設、Wikidata）",
+      "count": 14,
+      "source": "Wikidata SPARQL Query Service (https://query.wikidata.org/)",
+      "license": "CC0 1.0（Wikidataの構造化データ）。出典: Wikidata (https://www.wikidata.org/)",
+      "files": [
+        "wikidata-japan-space-facilities.json"
+      ]
+    },
+    {
+      "id": "wikidata-japan-satellites",
+      "name": "日本の人工衛星・宇宙機（Wikidata）",
+      "count": 53,
+      "source": "Wikidata API (haswbstatement検索 + wbgetentities) https://www.wikidata.org/",
+      "license": "CC0 1.0（Wikidataの構造化データ）。出典: Wikidata (https://www.wikidata.org/)",
+      "files": [
+        "wikidata-japan-satellites.json"
+      ]
+    },
+    {
+      "id": "wikidata-japan-rockets",
+      "name": "日本のロケット（打上げ機、Wikidata）",
+      "count": 6,
+      "source": "Wikidata API (haswbstatement検索 + wbgetentities) https://www.wikidata.org/",
+      "license": "CC0 1.0（Wikidataの構造化データ）。出典: Wikidata (https://www.wikidata.org/)",
+      "files": [
+        "wikidata-japan-rockets.json"
+      ]
+    }
+  ],
+  "fetchedAt": "2026-12-20",
+  "notes": [
+    "JAXA公式公開データ: JAXA Earth APIは登録不要で利用できるが、ライセンスはデータセットごとにSTAC上で規定され一律ではないため、MVPでは未収録。個別データセットのライセンス確認後に取り込むこと。G-Portalはダウンロードにユーザ登録が必要なため未収録。",
+    "CelesTrak: 再配布ライセンスの明示がないため、出典表示とUsage Policy遵守を条件に収録。商用再配布等の可否は明示されていない点に注意。",
+    "e-Stat: 宇宙産業固有の指標（航空宇宙製造の事業所数・出荷額、宇宙関連研究開発費）は統計ダッシュボードの系列に存在しなかったため、製造業全体の指標を文脈データとして収録した。",
+    "Wikidata衛星・ロケット: WDQSが障害対応で1回/分制限・500エラーだったためSPARQLではなくWikidata API（haswbstatement検索）で取得した。サブクラス辿りができないため網羅性はSPARQL版より低い。"
+  ]
+}
