@@ -36,3 +36,8 @@ test('実データJSONが収録され件数が一致する', () => {
   }
   assert.equal(sum, manifest.totalCount);
 });
+test('集計分析とCSV保存がある', () => {
+  assert.match(main, /日本登録物体の集計分析/);
+  assert.match(main, /絞り込み結果をCSVで保存/);
+  assert.match(main, /公表値の集計/);
+});

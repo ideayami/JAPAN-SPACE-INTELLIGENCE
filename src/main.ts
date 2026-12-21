@@ -121,10 +121,10 @@ function dataTable(headers: string[], rows: string[][]): HTMLElement {
   return wrap;
 }
 
-function datasetSection(ds: ManifestDataset): HTMLElement {
+function datasetSection(ds: ManifestDataset, fetchedAt: string): HTMLElement {
   const section = el('section', '');
   section.append(el('h2', '', `${ds.name}（${ds.count.toLocaleString('ja-JP')}件）`),
-    el('p', 'meta', `出典：${ds.source}／取得日：2026-12-20／利用条件：${ds.license}`));
+    el('p', 'meta', `出典：${ds.source}／目録取得日：${fetchedAt}（各データセットの取得日は注記・目録注記参照）／利用条件：${ds.license}`));
   const body = el('div', '', '読み込み中…');
   section.append(body);
   Promise.all(ds.files.map((f) => loadJson<{ meta?: Record<string, unknown>; rows: unknown[] }>(f)))
@@ -139,7 +139,8 @@ function datasetSection(ds: ManifestDataset): HTMLElement {
       const label = el('span', 'meta', '');
       const prev = el('button', 'button secondary', '前へ'); prev.type = 'button';
       const next = el('button', 'button secondary', '次へ'); next.type = 'button';
-      pagerRow.append(prev, label, next);
+      const csvBtn = el('button', 'button secondary', '絞り込み結果をCSVで保存'); csvBtn.type = 'button';
+      pagerRow.append(prev, label, next, csvBtn);
       const rowText = (r: unknown): string[] => {
         if (Array.isArray(r)) return r.map((v) => fmt(v));
         if (r && typeof r === 'object') return Object.values(r as Record<string, unknown>).map((v) => fmt(v));
@@ -163,6 +164,17 @@ function datasetSection(ds: ManifestDataset): HTMLElement {
           ? dataTable(headers(), pageRows.map(rowText))
           : el('p', '', '該当するデータがありません。'));
       };
+      csvBtn.addEventListener('click', () => {
+        const q = search.value.trim().toLowerCase();
+        const filtered = q ? rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q)) : rows;
+        const esc = (v: string) => `"${v.replaceAll('"', '""')}"`;
+        const lines = [[`# ${ds.name}`, `# 出典：${ds.source}`, `# 目録取得日：${fetchedAt}`, `# 利用条件：${ds.license}`].map(esc).join(','),
+          headers().map(esc).join(','), ...filtered.map((r) => rowText(r).map(esc).join(','))];
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = `${ds.id}.csv`; a.click();
+        URL.revokeObjectURL(a.href);
+      });
       search.addEventListener('input', () => { pageNo = 0; draw(); });
       prev.addEventListener('click', () => { pageNo -= 1; draw(); });
       next.addEventListener('click', () => { pageNo += 1; draw(); });
@@ -175,17 +187,49 @@ function datasetSection(ds: ManifestDataset): HTMLElement {
   return section;
 }
 
+
+function analysisSection(): HTMLElement {
+  const section = el('section', '');
+  section.append(el('h2', '', '日本登録物体の集計分析（公表値の集計）'),
+    el('p', 'meta', 'CelesTrak SATCAT公表値の集計です。軌道上の物体と落下済みを含み、現在位置や運用状態の確定情報ではありません。'));
+  const body = el('div', '', '読み込み中…');
+  section.append(body);
+  Promise.all([
+    loadJson<{ rows: { aggregation: string; key: string; subKey: string | null; count: number }[] }>('celestrak-japan-summary.json'),
+    loadJson<{ rows: { ownerCode: string; total: number; payload: number; rocketBody: number; debris: number; onOrbit: number; decayed: number }[] }>('celestrak-owner-summary.json'),
+  ]).then(([summary, owners]) => {
+    const jpn = owners.rows.find((r) => r.ownerCode === 'JPN');
+    const byType = summary.rows.filter((r) => r.aggregation === '物体種別別');
+    const bySite = summary.rows.filter((r) => r.aggregation === '打上げ場所コード別');
+    const decades = new Map<string, number>();
+    for (const r of summary.rows.filter((x) => x.aggregation === '打上げ年×物体種別')) {
+      const y = Number(r.key);
+      if (!Number.isFinite(y)) continue;
+      const d = `${Math.floor(y / 10) * 10}年代`;
+      decades.set(d, (decades.get(d) ?? 0) + r.count);
+    }
+    const typeLabel: Record<string, string> = { PAY: 'ペイロード（衛星等）', 'R/B': 'ロケットボディ', DEB: 'デブリ' };
+    body.replaceChildren(
+      ...(jpn ? [el('p', '', `日本（OWNER=JPN）登録物体：合計${jpn.total.toLocaleString('ja-JP')}件（軌道上${jpn.onOrbit.toLocaleString('ja-JP')}件／落下済み${jpn.decayed.toLocaleString('ja-JP')}件）`)] : []),
+      el('h3', '', '物体種別別'), dataTable(['種別', '件数'], byType.map((r) => [typeLabel[r.key] ?? r.key, r.count.toLocaleString('ja-JP')])),
+      el('h3', '', '打上げ年代別（打上げ年から集計）'), dataTable(['年代', '件数'], [...decades.entries()].sort().map(([k, v]) => [k, v.toLocaleString('ja-JP')])),
+      el('h3', '', '打上げ場所コード別'), dataTable(['場所コード', '件数'], bySite.map((r) => [r.key, r.count.toLocaleString('ja-JP')])));
+  }).catch(() => { body.replaceChildren(el('p', '', '集計分析の読み込みに失敗しました（未取得）。')); });
+  return section;
+}
+
 function dataPage(): void {
   const page = el('section', '');
   page.append(el('h1', '', '実データ検索'), notice(),
-    el('p', '', '利用条件を確認できた公式・公開データのみを収録しています。取得日は2026-12-20の静的スナップショットで、定期再取得で更新します。欠損は「データなし」と表示し、0と区別します。'));
+    el('p', '', '利用条件を確認できた公式・公開データのみを収録しています。静的スナップショットを定期再取得で更新します（目録取得日は下記、各データセットの取得日は目録注記参照）。欠損は「データなし」と表示し、0と区別します。'));
   const body = el('div', '', '読み込み中…');
   page.append(body);
   loadJson<Manifest>('data-manifest.json').then((manifest) => {
     body.replaceChildren(
       el('p', 'meta', `収録合計：${manifest.totalCount.toLocaleString('ja-JP')}件／取得日：${manifest.fetchedAt}`),
       ...(manifest.notes ?? []).map((n) => el('p', 'meta', `注記：${n}`)),
-      ...manifest.datasets.map(datasetSection));
+      analysisSection(),
+      ...manifest.datasets.map((ds) => datasetSection(ds, manifest.fetchedAt)));
   }).catch(() => { body.replaceChildren(el('p', '', '実データ目録の読み込みに失敗しました（未取得）。')); });
   root.replaceChildren(page);
 }
