@@ -22,7 +22,7 @@ test('カテゴリ137件と地域47件がある', () => {
 });
 test('実データJSONが収録され件数が一致する', () => {
   const manifest = JSON.parse(readFileSync(new URL('../public/data/data-manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.totalCount, 4656);
+  assert.equal(manifest.totalCount, 4658);
   let sum = 0;
   for (const ds of manifest.datasets) {
     let count = 0;
@@ -40,4 +40,9 @@ test('集計分析とCSV保存がある', () => {
   assert.match(main, /日本登録物体の集計分析/);
   assert.match(main, /絞り込み結果をCSVで保存/);
   assert.match(main, /公表値の集計/);
+});
+
+test('実データ横断検索がある', () => {
+  assert.match(main, /実データ横断検索/);
+  assert.match(main, /横断検索結果/);
 });

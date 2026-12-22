@@ -218,6 +218,54 @@ function analysisSection(): HTMLElement {
   return section;
 }
 
+function crossSearchSection(manifest: Manifest): HTMLElement {
+  const section = el('section', '');
+  section.append(el('h2', '', '実データ横断検索'),
+    el('p', 'meta', '収録済み全データセットを横断してキーワード検索します（2文字以上で検索開始、表示は先頭100件まで）。出典・利用条件は各データセットの見出しに表示します。'));
+  const search = el('input', 'input');
+  search.type = 'search'; search.placeholder = '例：H3、JAXA、リモートセンシング、OHSUMI';
+  search.setAttribute('aria-label', '実データを横断検索');
+  const holder = el('div', '');
+  let token = 0;
+  search.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    token += 1;
+    const my = token;
+    if (q.length < 2) { holder.replaceChildren(); return; }
+    holder.replaceChildren(el('p', '', '検索中…'));
+    Promise.all(manifest.datasets.map(async (ds) => {
+      const parts = await Promise.all(ds.files.map((f) => loadJson<{ rows: unknown[] }>(f)));
+      const rows = parts.flatMap((p) => p.rows)
+        .filter((r) => JSON.stringify(r).toLowerCase().includes(q));
+      return { ds, rows };
+    })).then((results) => {
+      if (my !== token) return;
+      const total = results.reduce((s, r) => s + r.rows.length, 0);
+      if (total === 0) { holder.replaceChildren(el('p', '', '該当するデータがありません。')); return; }
+      const summary = results.filter((r) => r.rows.length > 0)
+        .map((r) => `${r.ds.name}：${r.rows.length.toLocaleString('ja-JP')}件`).join('／');
+      const shown: string[][] = [];
+      for (const { ds, rows } of results) {
+        for (const row of rows) {
+          if (shown.length >= 100) break;
+          const values = row && typeof row === 'object'
+            ? Object.values(row as Record<string, unknown>).map((v) => fmt(v)).join(' / ')
+            : fmt(row);
+          shown.push([ds.name, values.length > 240 ? `${values.slice(0, 240)}…` : values]);
+        }
+        if (shown.length >= 100) break;
+      }
+      holder.replaceChildren(
+        el('p', 'meta', `横断検索結果：合計${total.toLocaleString('ja-JP')}件（${summary}）${total > 100 ? '／表示は先頭100件' : ''}`),
+        dataTable(['データセット', '内容（要約）'], shown));
+    }).catch(() => {
+      if (my === token) holder.replaceChildren(el('p', '', '横断検索の読み込みに失敗しました（未取得）。'));
+    });
+  });
+  section.append(search, holder);
+  return section;
+}
+
 function dataPage(): void {
   const page = el('section', '');
   page.append(el('h1', '', '実データ検索'), notice(),
@@ -228,6 +276,7 @@ function dataPage(): void {
     body.replaceChildren(
       el('p', 'meta', `収録合計：${manifest.totalCount.toLocaleString('ja-JP')}件／取得日：${manifest.fetchedAt}`),
       ...(manifest.notes ?? []).map((n) => el('p', 'meta', `注記：${n}`)),
+      crossSearchSection(manifest),
       analysisSection(),
       ...manifest.datasets.map((ds) => datasetSection(ds, manifest.fetchedAt)));
   }).catch(() => { body.replaceChildren(el('p', '', '実データ目録の読み込みに失敗しました（未取得）。')); });
