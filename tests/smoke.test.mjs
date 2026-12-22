@@ -46,3 +46,10 @@ test('実データ横断検索がある', () => {
   assert.match(main, /実データ横断検索/);
   assert.match(main, /横断検索結果/);
 });
+
+test('集計拡充と横断検索CSV・目次がある', () => {
+  assert.match(main, /遠地点高度帯別/);
+  assert.match(main, /運用状態コード別/);
+  assert.match(main, /横断検索結果をCSVで保存/);
+  assert.match(main, /データセット目次/);
+});
