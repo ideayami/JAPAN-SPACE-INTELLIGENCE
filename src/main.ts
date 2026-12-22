@@ -123,6 +123,7 @@ function dataTable(headers: string[], rows: string[][]): HTMLElement {
 
 function datasetSection(ds: ManifestDataset, fetchedAt: string): HTMLElement {
   const section = el('section', '');
+  section.id = `dataset-${ds.id}`;
   section.append(el('h2', '', `${ds.name}（${ds.count.toLocaleString('ja-JP')}件）`),
     el('p', 'meta', `出典：${ds.source}／目録取得日：${fetchedAt}（各データセットの取得日は注記・目録注記参照）／利用条件：${ds.license}`));
   const body = el('div', '', '読み込み中…');
@@ -197,7 +198,26 @@ function analysisSection(): HTMLElement {
   Promise.all([
     loadJson<{ rows: { aggregation: string; key: string; subKey: string | null; count: number }[] }>('celestrak-japan-summary.json'),
     loadJson<{ rows: { ownerCode: string; total: number; payload: number; rocketBody: number; debris: number; onOrbit: number; decayed: number }[] }>('celestrak-owner-summary.json'),
-  ]).then(([summary, owners]) => {
+    loadJson<{ rows: { objectType: string; opsStatusCode: string | null; decayDate: string | null; apogeeKm: number | null }[] }>('celestrak-japan-objects-01.json'),
+    loadJson<{ rows: { objectType: string; opsStatusCode: string | null; decayDate: string | null; apogeeKm: number | null }[] }>('celestrak-japan-objects-02.json'),
+    loadJson<{ rows: { objectType: string; opsStatusCode: string | null; decayDate: string | null; apogeeKm: number | null }[] }>('celestrak-japan-objects-03.json'),
+  ]).then(([summary, owners, obj1, obj2, obj3]) => {
+    const objects = [...obj1.rows, ...obj2.rows, ...obj3.rows];
+    const bandOf = (a: number | null): string => a === null ? 'データなし'
+      : a < 500 ? '500km未満' : a < 2000 ? '500〜2,000km未満' : a < 20000 ? '2,000〜20,000km未満'
+      : a < 40000 ? '20,000〜40,000km未満' : '40,000km以上';
+    const bandOrder = ['500km未満', '500〜2,000km未満', '2,000〜20,000km未満', '20,000〜40,000km未満', '40,000km以上', 'データなし'];
+    const bands = new Map<string, number>(bandOrder.map((b) => [b, 0]));
+    const ops = new Map<string, number>();
+    const typeState = new Map<string, { onOrbit: number; decayed: number }>();
+    for (const o of objects) {
+      bands.set(bandOf(o.apogeeKm), (bands.get(bandOf(o.apogeeKm)) ?? 0) + 1);
+      const code = o.opsStatusCode ?? 'データなし';
+      ops.set(code, (ops.get(code) ?? 0) + 1);
+      const t = typeState.get(o.objectType) ?? { onOrbit: 0, decayed: 0 };
+      if (o.decayDate) t.decayed += 1; else t.onOrbit += 1;
+      typeState.set(o.objectType, t);
+    }
     const jpn = owners.rows.find((r) => r.ownerCode === 'JPN');
     const byType = summary.rows.filter((r) => r.aggregation === '物体種別別');
     const bySite = summary.rows.filter((r) => r.aggregation === '打上げ場所コード別');
@@ -213,7 +233,14 @@ function analysisSection(): HTMLElement {
       ...(jpn ? [el('p', '', `日本（OWNER=JPN）登録物体：合計${jpn.total.toLocaleString('ja-JP')}件（軌道上${jpn.onOrbit.toLocaleString('ja-JP')}件／落下済み${jpn.decayed.toLocaleString('ja-JP')}件）`)] : []),
       el('h3', '', '物体種別別'), dataTable(['種別', '件数'], byType.map((r) => [typeLabel[r.key] ?? r.key, r.count.toLocaleString('ja-JP')])),
       el('h3', '', '打上げ年代別（打上げ年から集計）'), dataTable(['年代', '件数'], [...decades.entries()].sort().map(([k, v]) => [k, v.toLocaleString('ja-JP')])),
-      el('h3', '', '打上げ場所コード別'), dataTable(['場所コード', '件数'], bySite.map((r) => [r.key, r.count.toLocaleString('ja-JP')])));
+      el('h3', '', '打上げ場所コード別'), dataTable(['場所コード', '件数'], bySite.map((r) => [r.key, r.count.toLocaleString('ja-JP')])),
+      el('h3', '', '物体種別×軌道上・落下済み（落下日の有無による集計）'),
+      dataTable(['種別', '軌道上（落下日なし）', '落下済み（落下日あり）'],
+        [...typeState.entries()].sort().map(([k, v]) => [typeLabel[k] ?? k, v.onOrbit.toLocaleString('ja-JP'), v.decayed.toLocaleString('ja-JP')])),
+      el('h3', '', '遠地点高度帯別（カタログ掲載値の集計、現在高度ではありません）'),
+      dataTable(['遠地点高度帯', '件数'], bandOrder.map((b) => [b, (bands.get(b) ?? 0).toLocaleString('ja-JP')])),
+      el('h3', '', '運用状態コード別（CelesTrakのコード表記そのまま）'),
+      dataTable(['運用状態コード', '件数'], [...ops.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v.toLocaleString('ja-JP')])));
   }).catch(() => { body.replaceChildren(el('p', '', '集計分析の読み込みに失敗しました（未取得）。')); });
   return section;
 }
@@ -255,8 +282,26 @@ function crossSearchSection(manifest: Manifest): HTMLElement {
         }
         if (shown.length >= 100) break;
       }
+      const csvBtn = el('button', 'button secondary', '横断検索結果をCSVで保存'); csvBtn.type = 'button';
+      csvBtn.addEventListener('click', () => {
+        const esc = (v: string) => `"${v.replaceAll('"', '""')}"`;
+        const lines = [['データセット', '出典', '利用条件', '内容'].map(esc).join(',')];
+        for (const { ds, rows } of results) {
+          for (const row of rows) {
+            const values = row && typeof row === 'object'
+              ? Object.entries(row as Record<string, unknown>).map(([k, v]) => `${k}=${fmt(v)}`).join(' / ')
+              : fmt(row);
+            lines.push([ds.name, ds.source, ds.license, values].map(esc).join(','));
+          }
+        }
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'cross-search.csv'; a.click();
+        URL.revokeObjectURL(a.href);
+      });
       holder.replaceChildren(
-        el('p', 'meta', `横断検索結果：合計${total.toLocaleString('ja-JP')}件（${summary}）${total > 100 ? '／表示は先頭100件' : ''}`),
+        el('p', 'meta', `横断検索結果：合計${total.toLocaleString('ja-JP')}件（${summary}）${total > 100 ? '／表示は先頭100件、CSVは全件' : ''}`),
+        csvBtn,
         dataTable(['データセット', '内容（要約）'], shown));
     }).catch(() => {
       if (my === token) holder.replaceChildren(el('p', '', '横断検索の読み込みに失敗しました（未取得）。'));
@@ -273,9 +318,21 @@ function dataPage(): void {
   const body = el('div', '', '読み込み中…');
   page.append(body);
   loadJson<Manifest>('data-manifest.json').then((manifest) => {
+    const toc = el('nav', 'row');
+    toc.setAttribute('aria-label', 'データセット目次');
+    for (const ds of manifest.datasets) {
+      const a = el('a', 'chip', `${ds.name}（${ds.count.toLocaleString('ja-JP')}件）`);
+      a.href = `#/data`;
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        document.getElementById(`dataset-${ds.id}`)?.scrollIntoView({ behavior: 'smooth' });
+      });
+      toc.append(a);
+    }
     body.replaceChildren(
       el('p', 'meta', `収録合計：${manifest.totalCount.toLocaleString('ja-JP')}件／取得日：${manifest.fetchedAt}`),
       ...(manifest.notes ?? []).map((n) => el('p', 'meta', `注記：${n}`)),
+      el('h2', '', 'データセット目次'), toc,
       crossSearchSection(manifest),
       analysisSection(),
       ...manifest.datasets.map((ds) => datasetSection(ds, manifest.fetchedAt)));
